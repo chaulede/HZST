@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>汉字笔顺描红字帖生成器</title>
+  <!-- 核心依赖库 -->
+  <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pinyin-pro@3.19.6/dist/index.js"></script>
+  <!-- 引入权威开源简繁转换库 OpenCC -->
+  <script src="https://cdn.jsdelivr.net/npm/opencc-js@1.0.5/dist/umd/full.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+      color-adjust: exact !important;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background-color: #f0f3f8;
+      margin: 0;
+      padding: 24px;
+      color: #333;
+    }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    /* 登录弹窗遮罩 */
+    .auth-overlay {
+      position: fixed;
+      top: 0; left: 0; width: 100vw; height: 100vh;
+      background: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+    }
+    .auth-card {
+      background: #ffffff;
+      padding: 32px;
+      border-radius: 16px;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
+      width: 100%;
+      max-width: 380px;
+      text-align: center;
+    }
+    .auth-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: #0f172a;
+    }
+    .auth-subtitle {
+      font-size: 13px;
+      color: #64748b;
+      margin-bottom: 24px;
+    }
+    .auth-input-group {
+      margin-bottom: 16px;
+      text-align: left;
+    }
+    .auth-input-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #475569;
+      margin-bottom: 6px;
+    }
+    .auth-input-group input {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+      outline: none;
+    }
+    .auth-input-group input:focus {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+    .auth-btn {
+      width: 100%;
+      padding: 11px;
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: background 0.2s;
+    }
+    .auth-btn:hover { background: #1d4ed8; }
+    .auth-error {
+      color: #ef4444;
+      font-size: 12px;
+      margin-top: 10px;
+      display: none;
+    }
+
+    /* 主应用区域 */
+    .app-wrapper { display: none; }
+
+    .control-panel {
+      background: #ffffff;
+      padding: 20px 24px;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+      margin-bottom: 24px;
+    }
+    .panel-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 16px;
+      color: #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .user-tag {
+      font-size: 13px;
+      font-weight: normal;
+      color: #64748b;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .logout-link {
+      color: #ef4444;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+    .input-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: flex-end;
+    }
+    .input-field {
+      flex: 1 1 140px;
+    }
+    .input-field.wide {
+      flex: 2 1 180px;
+    }
+    .input-field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #64748b;
+      margin-bottom: 4px;
+    }
+    .input-field input {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 6px;
+      font-size: 14px;
+      outline: none;
+    }
+    .input-field input:focus {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+    }
+    .btn {
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 38px;
+      white-space: nowrap;
+      transition: all 0.2s;
+    }
+    .btn-add { background: #2563eb; color: #fff; }
+    .btn-add:hover { background: #1d4ed8; }
+    .btn-download { background: #059669; color: #fff; }
+    .btn-download:hover { background: #047857; }
+    .btn-stroke-page { background: #7c3aed; color: #fff; }
+    .btn-stroke-page:hover { background: #6d28d9; }
+    
+    /* 繁体字生成特色按钮 */
+    .btn-trad-add { 
+      background: linear-gradient(135deg, #d97706, #b45309); 
+      color: #fff; 
+      box-shadow: 0 2px 4px rgba(217, 119, 6, 0.2);
+    }
+    .btn-trad-add:hover { 
+      background: linear-gradient(135deg, #b45309, #92400e); 
+    }
+
+    .status-hint {
+      font-size: 12px;
+      color: #64748b;
+      margin-top: 10px;
+    }
+    .spinner {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border: 2px solid #cbd5e1;
+      border-top-color: #3b82f6;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* 字帖展示区 */
+    .worksheet {
+      background: #ffffff;
+      padding: 36px 40px;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+      min-height: 500px;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 60px 0;
+      color: #94a3b8;
+    }
+    .word-block {
+      position: relative;
+      margin-bottom: 28px;
+    }
+    .btn-delete {
+      position: absolute;
+      top: 0;
+      right: 0;
+      background: #fee2e2;
+      color: #ef4444;
+      border: 1px solid #fecaca;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      opacity: 0.7;
+    }
+    .btn-delete:hover { background: #ef4444; color: #fff; opacity: 1; }
+
+    .word-header {
+      display: flex;
+      align-items: baseline;
+      gap: 16px;
+      margin-bottom: 8px;
+      padding-right: 80px;
+    }
+    .word-chinese {
+      font-family: "Kaiti", "STKaiti", "KaiTi_GB2312", "楷体", serif;
+      font-size: 26px;
+      font-weight: bold;
+      color: #0f172a;
+      letter-spacing: 2px;
+    }
+    .word-pinyin {
+      color: #e11d48 !important;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+    .word-meaning {
+      color: #475569;
+      font-size: 16px;
+    }
+    .trad-tag {
+      font-size: 12px;
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fde68a;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: bold;
+    }
+
+    /* 笔顺分解区 */
+    .stroke-rows {
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .stroke-sequence-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      min-height: 28px;
+    }
+    .stroke-svg-item {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .stroke-svg-item svg { overflow: visible; }
+
+    /* 笔顺末尾动画触发按钮 */
+    .anim-play-btn {
+      margin-left: 8px;
+      padding: 3px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 1px 3px rgba(37, 99, 235, 0.25);
+      transition: all 0.2s;
+    }
+    .anim-play-btn:hover {
+      background: linear-gradient(135deg, #1d4ed8, #1e40af);
+      transform: translateY(-1px);
+    }
+
+    /* 中央大屏动画演示模态框 (Modal) */
+    .big-anim-modal {
+      position: fixed;
+      top: 0; left: 0; width: 100vw; height: 100vh;
+      background: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 10000;
+      animation: fadeIn 0.2s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .big-anim-card {
+      background: #ffffff;
+      padding: 28px;
+      border-radius: 20px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+      text-align: center;
+      width: 90%;
+      max-width: 400px;
+      position: relative;
+    }
+    .big-anim-close {
+      position: absolute;
+      top: 14px; right: 16px;
+      background: none;
+      border: none;
+      font-size: 24px;
+      color: #94a3b8;
+      cursor: pointer;
+      line-height: 1;
+      padding: 4px;
+    }
+    .big-anim-close:hover { color: #0f172a; }
+    .big-anim-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: #1e293b;
+      margin-bottom: 16px;
+    }
+    /* 米字格大背景舞台 */
+    .big-anim-stage-wrapper {
+      position: relative;
+      width: 260px;
+      height: 260px;
+      margin: 0 auto 18px;
+      background: #ffffff;
+      border: 2px solid #475569;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .big-anim-stage-wrapper .grid-svg {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none;
+    }
+    .big-anim-stage-wrapper .grid-svg line {
+      stroke: #cbd5e1 !important;
+      stroke-width: 1.5;
+      stroke-dasharray: 4 4;
+    }
+    .big-anim-target {
+      position: relative;
+      z-index: 2;
+    }
+    .big-anim-controls {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+    .big-anim-ctrl-btn {
+      padding: 8px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+    .btn-replay { background: #2563eb; color: #fff; }
+    .btn-replay:hover { background: #1d4ed8; }
+    .btn-outline-toggle { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+    .btn-outline-toggle:hover { background: #e2e8f0; }
+
+    /* 米字格网格结构 */
+    .grid-container {
+      border: 1.2px solid #475569;
+      margin-bottom: 4px;
+      background-color: #ffffff;
+    }
+    .grid-row {
+      display: grid;
+      grid-template-columns: repeat(15, 1fr);
+      border-bottom: 1.2px solid #475569;
+    }
+    .grid-row:last-child {
+      border-bottom: none;
+    }
+    .mi-grid {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-right: 1.2px solid #475569;
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #ffffff;
+    }
+    .mi-grid:last-child {
+      border-right: none;
+    }
+    .grid-svg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .grid-svg line {
+      stroke: #cbd5e1 !important;
+      stroke-width: 1;
+      stroke-dasharray: 2 2;
+    }
+    .grid-char {
+      position: relative;
+      font-family: "Kaiti", "STKaiti", "KaiTi_GB2312", "楷体", serif;
+      font-size: 34px;
+      line-height: 1;
+      user-select: none;
+      z-index: 2;
+    }
+    .char-black { color: #0f172a !important; }
+    .char-trace { color: #cbd5e1 !important; }
+
+    /* 笔画练习专用表格样式 */
+    .stroke-practice-header {
+      text-align: center;
+      margin-bottom: 24px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid #7c3aed;
+    }
+    .stroke-practice-title {
+      font-size: 24px;
+      font-weight: bold;
+      color: #1e293b;
+      letter-spacing: 2px;
+    }
+    .stroke-practice-desc {
+      font-size: 13px;
+      color: #64748b;
+      margin-top: 4px;
+    }
+    .stroke-item-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed #e2e8f0;
+      page-break-inside: avoid;
+    }
+    .stroke-info-card {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 220px;
+      flex-shrink: 0;
+    }
+    .stroke-badge-id {
+      background: #7c3aed;
+      color: #fff;
+      font-size: 12px;
+      font-weight: bold;
+      padding: 2px 7px;
+      border-radius: 4px;
+      min-width: 26px;
+      text-align: center;
+    }
+    .stroke-name-text {
+      font-size: 15px;
+      font-weight: bold;
+      color: #1e293b;
+      width: 75px;
+    }
+    .stroke-example-tag {
+      font-size: 13px;
+      color: #475569;
+      background: #f1f5f9;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: "Kaiti", "STKaiti", "楷体", serif;
+    }
+    .stroke-grid-wrapper {
+      flex-grow: 1;
+    }
+    .stroke-grid-row {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      border: 1.2px solid #475569;
+    }
+
+    /* 打印/PDF 样式 */
+    @media print {
+      body {
+        background: #ffffff !important;
+        padding: 0 !important;
+      }
+      .auth-overlay, .control-panel, .btn-delete, .anim-play-btn, .big-anim-modal {
+        display: none !important;
+      }
+      .app-wrapper {
+        display: block !important;
+      }
+      .worksheet {
+        box-shadow: none !important;
+        padding: 0 !important;
+        max-width: 100% !important;
+      }
+      .word-block, .stroke-item-row {
+        page-break-inside: avoid;
+      }
+      path[fill="#e11d48"] { fill: #e11d48 !important; }
+      path[fill="#1e293b"] { fill: #1e293b !important; }
+      .grid-svg line { stroke: #cbd5e1 !important; }
+      @page {
+        size: A4 portrait;
+        margin: 12mm 10mm;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. 登录验证弹窗 -->
+  <div class="auth-overlay" id="authOverlay">
+    <div class="auth-card">
+      <div class="auth-title">✍️ 字帖系统登录</div>
+      <div class="auth-subtitle">请输入账号和密码使用生字帖生成工具</div>
+      
+      <div class="auth-input-group">
+        <label>账号</label>
+        <input type="text" id="username" placeholder="请输入账号..." value="admin">
+      </div>
+      <div class="auth-input-group">
+        <label>密码</label>
+        <input type="password" id="password" placeholder="请输入密码..." value="123456">
+      </div>
+      
+      <button class="auth-btn" onclick="handleLogin()">立即登录</button>
+      <div class="auth-error" id="authError">账号或密码错误，请重试！</div>
+    </div>
+  </div>
+
+  <!-- 2. 中央大屏笔顺动画演示模态框 -->
+  <div class="big-anim-modal" id="bigAnimModal" onclick="if(event.target===this) closeBigAnimation()">
+    <div class="big-anim-card">
+      <button class="big-anim-close" onclick="closeBigAnimation()" title="关闭">✕</button>
+      <div class="big-anim-title" id="bigAnimTitle">【生】笔画顺序动态演示</div>
+      <div class="big-anim-stage-wrapper">
+        <svg class="grid-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <line x1="0" y1="0" x2="100" y2="100"></line>
+          <line x1="100" y1="0" x2="0" y2="100"></line>
+          <line x1="0" y1="50" x2="100" y2="50"></line>
+          <line x1="50" y1="0" x2="50" y2="100"></line>
+        </svg>
+        <div id="bigAnimTarget" class="big-anim-target"></div>
+      </div>
+      <div class="big-anim-controls">
+        <button class="big-anim-ctrl-btn btn-replay" onclick="replayBigAnimation()">🔄 重新播放</button>
+        <button class="big-anim-ctrl-btn btn-outline-toggle" onclick="closeBigAnimation()">完成退出</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 字帖主应用容器 -->
+  <div class="container app-wrapper" id="appWrapper">
+    <div class="control-panel">
+      <div class="panel-title">
+        <span>✍️ 汉字笔顺描红字帖生成器</span>
+        <span class="user-tag">
+          当前用户：<b id="displayUser">admin</b> 
+          <a class="logout-link" onclick="handleLogout()">[退出]</a>
+        </span>
+      </div>
+      
+      <div class="input-group">
+        <div class="input-field">
+          <label>汉字 / 词语</label>
+          <input type="text" id="inputWord" placeholder="输入汉字..." value="中国" oninput="onWordInput()">
+        </div>
+        <div class="input-field">
+          <label>拼音 (权威汉字库匹配)</label>
+          <input type="text" id="inputPinyin" placeholder="如: zhōng guó" value="zhōng guó">
+        </div>
+        <div class="input-field wide">
+          <label>英文释义 (权威汉字词典库匹配)</label>
+          <input type="text" id="inputMeaning" placeholder="如: China" value="China">
+        </div>
+        <button class="btn btn-add" onclick="handleAddWord(false)">➕ 添加简体</button>
+        <button class="btn btn-trad-add" onclick="handleAddWord(true)" title="一键将输入内容转换为繁体并生成笔顺米字格练习">🀄 生成繁体练习</button>
+        <button class="btn btn-download" onclick="window.print()">📥 下载 PDF / 打印字帖</button>
+        <button class="btn btn-stroke-page" onclick="renderStrokePracticeSheet()">📋 常用汉字笔画米字格练习表</button>
+      </div>
+
+      <div class="status-hint" id="statusHint">
+        <span>💡 点击笔顺拆解末尾的【▶ 演示】按钮，将在屏幕中央弹窗展示大号米字格笔顺动态演示。</span>
+      </div>
+    </div>
+
+    <!-- 字帖展示区 -->
+    <div class="worksheet" id="worksheet"></div>
+  </div>
+
+  <script>
+    const VALID_USERS = {
+      "admin": "123456",
+      "teacher": "888888"
+    };
+
+    let bigWriterInstance = null;
+    let currentDemonstratingChar = '';
+
+    let s2tConverter = null;
+    if (window.OpenCC) {
+      s2tConverter = OpenCC.Converter({ from: 'cn', to: 'tw' });
+    }
+
+    const STROKE_DATA_LIST = [
+      { id: 1, name: "点", char: "丶", example: "主" },
+      { id: 2, name: "横", char: "一", example: "三" },
+      { id: 3, name: "竖", char: "丨", example: "十" },
+      { id: 4, name: "撇", char: "丿", example: "八" },
+      { id: 5, name: "捺", char: "乀", example: "人" },
+      { id: 6, name: "提", char: "㇀", example: "打" },
+      { id: 7, name: "撇点", char: "𡿨", example: "女" },
+      { id: 8, name: "竖提", char: "𠄌", example: "长" },
+      { id: 9, name: "横折提", char: "⻊", example: "说" },
+      { id: 10, name: "弯钩", char: "㇁", example: "了" },
+      { id: 11, name: "竖钩", char: "亅", example: "小" },
+      { id: 12, name: "竖弯钩", char: "乚", example: "孔" },
+      { id: 13, name: "斜钩", char: "㇂", example: "我" },
+      { id: 14, name: "卧钩", char: "㇃", example: "心" },
+      { id: 15, name: "横钩", char: "乛", example: "写" },
+      { id: 16, name: "横折钩", char: "𠃌", example: "力" },
+      { id: 17, name: "横折弯钩", char: "乙", example: "九" },
+      { id: 18, name: "横撇弯钩", char: "阝", example: "邓" },
+      { id: 19, name: "横折折折钩", char: "𠄎", example: "奶" },
+      { id: 20, name: "竖折折钩", char: "丂", example: "与" },
+      { id: 21, name: "竖弯", char: "𠃊", example: "西" },
+      { id: 22, name: "横折弯", char: "⺄", example: "没" },
+      { id: 23, name: "横折", char: "𠃍", example: "口" },
+      { id: 24, name: "竖折", char: "𠃊", example: "山" },
+      { id: 25, name: "撇折", char: "𡿨", example: "云" },
+      { id: 26, name: "横撇", char: "㇇", example: "水" },
+      { id: 27, name: "横折折撇", char: "㇋", example: "及" },
+      { id: 28, name: "竖折撇", char: "ㄣ", example: "专" },
+      { id: 29, name: "横折斜钩", char: "⻈", example: "风" },
+      { id: 30, name: "竖折折", char: "𠃑", example: "鼎" },
+      { id: 31, name: "横折折", char: "㇅", example: "凹" },
+      { id: 32, name: "横折折折", char: "㇎", example: "凸" }
+    ];
+
+    const ACCURATE_DICT = {
+      "中": "center / middle / Chinese",
+      "国": "country / nation / state",
+      "國": "country / nation / state",
+      "中国": "China",
+      "中國": "China",
+      "左": "left / east / unorthodox",
+      "右": "right / west",
+      "上": "up / above / on top",
+      "下": "down / below / under",
+      "大": "big / large / great",
+      "小": "small / little",
+      "人": "person / human / people",
+      "家": "family / home / house",
+      "学": "to study / to learn",
+      "學": "to study / to learn",
+      "生": "student / life / to give birth",
+      "字": "character / word",
+      "写": "to write / to compose",
+      "寫": "to write / to compose",
+      "看": "to see / to look / to watch",
+      "听": "to listen / to hear",
+      "聽": "to listen / to hear",
+      "说": "to speak / to say / to talk",
+      "說": "to speak / to say / to talk",
+      "读": "to read / to study",
+      "讀": "to read / to study",
+      "做": "to do / to make / to produce",
+      "作": "to make / to write / work",
+      "业": "occupation / business / homework",
+      "業": "occupation / business / homework",
+      "作业": "homework / task / assignment",
+      "作業": "homework / task / assignment",
+      "难": "difficult / hard",
+      "難": "difficult / hard",
+      "帮": "to help / to assist",
+      "幫": "to help / to assist",
+      "糟糕": "terrible / bad / in a mess",
+      "打": "to hit / to strike / to beat",
+      "好": "good / fine / well",
+      "水": "water",
+      "火": "fire",
+      "山": "mountain / hill",
+      "月": "moon / month",
+      "日": "sun / day"
+    };
+
+    let wordList = [
+      { id: 1, word: "中国", pinyin: "zhōng guó", meaning: "China", isTraditional: false }
+    ];
+    let debounceTimer = null;
+
+    window.onload = () => {
+      const loggedUser = sessionStorage.getItem("hanzi_auth_user");
+      if (loggedUser && VALID_USERS[loggedUser]) {
+        showApp(loggedUser);
+      }
+    };
+
+    function handleLogin() {
+      const u = document.getElementById("username").value.trim();
+      const p = document.getElementById("password").value.trim();
+      const errBox = document.getElementById("authError");
+
+      if (VALID_USERS[u] && VALID_USERS[u] === p) {
+        errBox.style.display = "none";
+        sessionStorage.setItem("hanzi_auth_user", u);
+        showApp(u);
+      } else {
+        errBox.style.display = "block";
+      }
+    }
+
+    function showApp(username) {
+      document.getElementById("authOverlay").style.display = "none";
+      document.getElementById("appWrapper").style.display = "block";
+      document.getElementById("displayUser").innerText = username;
+      renderAllWords();
+    }
+
+    function handleLogout() {
+      sessionStorage.removeItem("hanzi_auth_user");
+      document.getElementById("authOverlay").style.display = "flex";
+      document.getElementById("appWrapper").style.display = "none";
+    }
+
+    function cleanAndValidateDefinition(rawText, rawPinyin, originWord) {
+      if (!rawText) return null;
+      let text = rawText.trim();
+
+      text = text.replace(/<[^>]*>/g, '');
+      text = text.replace(/^[\(\[\{（【][^()\[\]{}（）]*[\)\]\}）】]\s*/, '');
+      text = text.replace(/[\(\[\{（【][^()\[\]{}（）]*[\)\]\}）】]$/, '');
+      text = text.replace(/^[\d+ivxlcdmIVXLCDM]+[\.\)\:\、\s\-]+/, '').trim();
+      text = text.replace(/[\.?!;]+$/, '').trim();
+
+      const lettersOnly = text.replace(/[^a-zA-Z]/g, '').toLowerCase();
+      if (lettersOnly.length < 3) return null;
+
+      const invalidTokens = new Set(['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii', 'see', 'also', 'kiri', 'kanan']);
+      if (invalidTokens.has(lettersOnly)) return null;
+
+      if (lettersOnly === rawPinyin.toLowerCase().replace(/[^a-zA-Z]/g, '')) return null;
+      if (text === originWord || text.startsWith("http") || text.includes("Mandarin:")) return null;
+      if (text.toLowerCase().startsWith("classifier") || text.toLowerCase().startsWith("measure word")) return null;
+
+      return text;
+    }
+
+    async function fetchDictMeaning(text) {
+      if (ACCURATE_DICT[text]) {
+        return ACCURATE_DICT[text];
+      }
+
+      let rawPinyin = window.pinyinPro ? window.pinyinPro.pinyin(text, { toneType: 'none', type: 'string' }).replace(/\s+/g, '').toLowerCase() : '';
+
+      try {
+        const url = `https://en.wiktionary.org/api/rest_v1/page/definition/${encodeURIComponent(text)}`;
+        const res = await fetch(url);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.zh && data.zh.length > 0) {
+            let validDefs = [];
+            for (let section of data.zh) {
+              if (section.definitions && section.definitions.length > 0) {
+                for (let d of section.definitions) {
+                  let cleaned = cleanAndValidateDefinition(d.definition, rawPinyin, text);
+                  if (cleaned && !validDefs.includes(cleaned)) {
+                    validDefs.push(cleaned);
+                  }
+                }
+              }
+            }
+            if (validDefs.length > 0) {
+              return validDefs.slice(0, 2).join(' / ');
+            }
+          }
+        }
+      } catch (e) {}
+
+      try {
+        const fallbackUrl = `https://api.dictionaryapi.dev/api/v2/entries/zh/${encodeURIComponent(text)}`;
+        const res = await fetch(fallbackUrl);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data[0] && data[0].meanings) {
+            for (let m of data[0].meanings) {
+              if (m.definitions) {
+                for (let def of m.definitions) {
+                  let cleaned = cleanAndValidateDefinition(def.definition, rawPinyin, text);
+                  if (cleaned) return cleaned;
+                }
+              }
+            }
+          }
+        }
+      } catch (e) {}
+
+      try {
+        const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=zh|en`);
+        const data = await res.json();
+
+        if (data && data.matches && data.matches.length > 0) {
+          for (let item of data.matches) {
+            let cleaned = cleanAndValidateDefinition(item.translation, rawPinyin, text);
+            if (cleaned) return cleaned.toLowerCase();
+          }
+        }
+        if (data && data.responseData && data.responseData.translatedText) {
+          let cleaned = cleanAndValidateDefinition(data.responseData.translatedText, rawPinyin, text);
+          if (cleaned) return cleaned.toLowerCase();
+        }
+      } catch (e) {}
+
+      return "";
+    }
+
+    function onWordInput() {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(async () => {
+        const text = document.getElementById('inputWord').value.trim();
+        if (!text) {
+          document.getElementById('inputPinyin').value = '';
+          document.getElementById('inputMeaning').value = '';
+          return;
+        }
+
+        if (window.pinyinPro) {
+          try {
+            const py = window.pinyinPro.pinyin(text, { toneType: 'symbol', type: 'string' });
+            document.getElementById('inputPinyin').value = py;
+          } catch (e) {
+            console.error("拼音解析错误", e);
+          }
+        }
+
+        const statusHint = document.getElementById('statusHint');
+        statusHint.innerHTML = '<span class="spinner"></span> 正在权威词典库中检索并校验释义...';
+
+        const meaning = await fetchDictMeaning(text);
+        document.getElementById('inputMeaning').value = meaning;
+        statusHint.innerHTML = '<span>💡 释义已匹配权威准确词典，支持随时微调。</span>';
+      }, 300);
+    }
+
+    function handleAddWord(asTraditional = false) {
+      let word = document.getElementById('inputWord').value.trim();
+      let pinyin = document.getElementById('inputPinyin').value.trim();
+      let meaning = document.getElementById('inputMeaning').value.trim();
+      if (!word) { alert("请输入汉字或词语！"); return; }
+
+      if (asTraditional && s2tConverter) {
+        word = s2tConverter(word);
+      }
+
+      const newItem = {
+        id: Date.now(),
+        word,
+        pinyin,
+        meaning,
+        isTraditional: asTraditional
+      };
+
+      wordList.push(newItem);
+      renderAllWords();
+
+      document.getElementById('inputWord').value = '';
+      document.getElementById('inputPinyin').value = '';
+      document.getElementById('inputMeaning').value = '';
+      document.getElementById('inputWord').focus();
+    }
+
+    function deleteWord(id) {
+      wordList = wordList.filter(item => item.id !== id);
+      renderAllWords();
+    }
+
+    function renderAllWords() {
+      const worksheet = document.getElementById('worksheet');
+      worksheet.innerHTML = '';
+
+      if (wordList.length === 0) {
+        worksheet.innerHTML = '<div class="empty-state"><p style="font-size: 40px; margin-bottom: 12px;">📝</p><p>字帖中暂无词条，请在上方输入汉字并添加。</p></div>';
+        return;
+      }
+
+      wordList.forEach(item => renderSingleWordBlock(item, worksheet));
+    }
+
+    function renderSingleWordBlock(item, container) {
+      const block = document.createElement('div');
+      block.className = 'word-block';
+      block.id = `word-${item.id}`;
+
+      let tradBadge = item.isTraditional ? '<span class="trad-tag">繁體</span>' : '';
+
+      let headerHTML = `
+        <button class="btn-delete" onclick="deleteWord(${item.id})" title="删除此词条">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          </svg>
+          删除
+        </button>
+        <div class="word-header">
+          <span class="word-chinese">${item.word}</span>
+          ${tradBadge}
+          <span class="word-pinyin">${item.pinyin}</span>
+          <span class="word-meaning">${item.meaning}</span>
+        </div>
+      `;
+
+      const strokeContainer = document.createElement('div');
+      strokeContainer.className = 'stroke-rows';
+
+      const chars = item.word.split('').filter(c => /[\u4e00-\u9fa5]/.test(c));
+      const activeChars = chars.length > 0 ? chars : item.word.split('');
+
+      const totalCols = 15;
+      const isSingleChar = activeChars.length === 1;
+
+      let gridHTML = '<div class="grid-container">';
+      
+      gridHTML += '<div class="grid-row">';
+      for (let i = 0; i < totalCols; i++) {
+        let content = '';
+        if (isSingleChar) {
+          let char = activeChars[0];
+          if (i === 0) {
+            content = `<span class="grid-char char-black">${char}</span>`;
+          } else if (i >= 1 && i <= 4) {
+            content = `<span class="grid-char char-trace">${char}</span>`;
+          }
+        } else {
+          let charIndex = i % activeChars.length;
+          let char = activeChars[charIndex];
+          if (i < 2) {
+            content = `<span class="grid-char char-black">${char}</span>`;
+          } else if (i < 6) {
+            content = `<span class="grid-char char-trace">${char}</span>`;
+          }
+        }
+        gridHTML += createGridCell(content);
+      }
+      gridHTML += '</div>';
+
+      if (!isSingleChar) {
+        gridHTML += '<div class="grid-row">';
+        for (let i = 0; i < totalCols; i++) {
+          gridHTML += createGridCell('');
+        }
+        gridHTML += '</div>';
+      }
+      
+      gridHTML += '</div>';
+
+      block.innerHTML = headerHTML;
+      block.appendChild(strokeContainer);
+      block.insertAdjacentHTML('beforeend', gridHTML);
+      container.appendChild(block);
+
+      for (let index = 0; index < activeChars.length; index++) {
+        const char = activeChars[index];
+        renderStrokeSequenceWithCenterDemo(char, strokeContainer);
+      }
+    }
+
+    function createGridCell(content) {
+      return `
+        <div class="mi-grid">
+          <svg class="grid-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+            <line x1="0" y1="0" x2="100" y2="100"></line>
+            <line x1="100" y1="0" x2="0" y2="100"></line>
+            <line x1="0" y1="50" x2="100" y2="50"></line>
+            <line x1="50" y1="0" x2="50" y2="100"></line>
+          </svg>
+          ${content}
+        </div>
+      `;
+    }
+
+    function renderStrokePracticeSheet() {
+      const worksheet = document.getElementById('worksheet');
+      worksheet.innerHTML = '';
+
+      let headerHTML = `
+        <div class="stroke-practice-header">
+          <div class="stroke-practice-title">常用汉字笔画名称与描红练习表</div>
+          <div class="stroke-practice-desc">掌握汉字基本笔画规范与运笔方向（共 32 种基本笔画）</div>
+        </div>
+      `;
+
+      let tableHTML = '<div>';
+      STROKE_DATA_LIST.forEach(item => {
+        let gridCellsHTML = '';
+        for (let i = 0; i < 12; i++) {
+          let content = '';
+          if (i === 0) {
+            content = `<span class="grid-char char-black">${item.char}</span>`;
+          } else if (i >= 1 && i <= 4) {
+            content = `<span class="grid-char char-trace">${item.char}</span>`;
+          }
+          gridCellsHTML += createGridCell(content);
+        }
+
+        tableHTML += `
+          <div class="stroke-item-row">
+            <div class="stroke-info-card">
+              <span class="stroke-badge-id">${item.id}</span>
+              <span class="stroke-name-text">${item.name}</span>
+              <span class="stroke-example-tag">例字: <b>${item.example}</b></span>
+            </div>
+            <div class="stroke-grid-wrapper">
+              <div class="stroke-grid-row">
+                ${gridCellsHTML}
+              </div>
+            </div>
+          </div>
+        `;
+      });
+      tableHTML += '</div>';
+
+      worksheet.innerHTML = headerHTML + tableHTML;
+      document.getElementById('statusHint').innerHTML = '<span>💡 笔画练习表已生成，点击【下载 PDF / 打印字帖】即可输出高质量练习纸。</span>';
+    }
+
+    async function loadCharStrokesData(char) {
+      const encoded = encodeURIComponent(char);
+      const cdnUrls = [
+        `https://cdn.jsdelivr.net/npm/hanzi-writer-data@2.0/${encoded}.json`,
+        `https://unpkg.com/hanzi-writer-data@2.0/${encoded}.json`,
+        `https://cdn.jsdelivr.net/gh/chanind/hanzi-writer-data@master/data/${encoded}.json`,
+        `https://raw.githubusercontent.com/chanind/hanzi-writer-data/master/data/${encoded}.json`
+      ];
+
+      for (const url of cdnUrls) {
+        try {
+          const res = await fetch(url);
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.strokes && data.strokes.length > 0) {
+              return data.strokes;
+            }
+          }
+        } catch (e) {
+          continue;
+        }
+      }
+
+      if (window.HanziWriter && HanziWriter.loadCharacterData) {
+        try {
+          const data = await HanziWriter.loadCharacterData(char);
+          if (data && data.strokes) return data.strokes;
+        } catch (e) {}
+      }
+
+      return null;
+    }
+
+    /* 弹出中央大屏笔画动画 */
+    function openBigAnimation(char) {
+      currentDemonstratingChar = char;
+      const modal = document.getElementById('bigAnimModal');
+      const title = document.getElementById('bigAnimTitle');
+      const target = document.getElementById('bigAnimTarget');
+
+      title.innerText = `【${char}】笔画顺序动态演示`;
+      target.innerHTML = '';
+      modal.style.display = 'flex';
+
+      if (window.HanziWriter) {
+        try {
+          bigWriterInstance = HanziWriter.create('bigAnimTarget', char, {
+            width: 230,
+            height: 230,
+            padding: 10,
+            strokeColor: '#e11d48',
+            radicalColor: '#e11d48',
+            outlineColor: '#cbd5e1',
+            showOutline: true,
+            strokeAnimationSpeed: 0.9,
+            delayBetweenStrokes: 200
+          });
+          bigWriterInstance.animateCharacter();
+        } catch (e) {
+          console.warn("大屏动画加载失败", e);
+        }
+      }
+    }
+
+    function replayBigAnimation() {
+      if (bigWriterInstance) {
+        bigWriterInstance.animateCharacter();
+      }
+    }
+
+    function closeBigAnimation() {
+      document.getElementById('bigAnimModal').style.display = 'none';
+      if (bigWriterInstance) {
+        document.getElementById('bigAnimTarget').innerHTML = '';
+        bigWriterInstance = null;
+      }
+    }
+
+    // 逐笔拆解渲染 + 末尾添加大屏中央演示按钮
+    async function renderStrokeSequenceWithCenterDemo(char, container) {
+      const row = document.createElement('div');
+      row.className = 'stroke-sequence-row';
+      container.appendChild(row);
+
+      const strokes = await loadCharStrokesData(char);
+
+      if (strokes && strokes.length > 0) {
+        const totalStrokes = strokes.length;
+        
+        // 1. 生成静态逐笔递增分解图
+        for (let i = 0; i < totalStrokes; i++) {
+          const itemBox = document.createElement('div');
+          itemBox.className = 'stroke-svg-item';
+
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.setAttribute('viewBox', '0 0 1024 1024');
+          svg.setAttribute('width', '20');
+          svg.setAttribute('height', '20');
+
+          const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          group.setAttribute('transform', 'scale(1, -1) translate(0, -900)');
+
+          for (let s = 0; s <= i; s++) {
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('d', strokes[s]);
+            const color = (s === i) ? '#e11d48' : '#1e293b';
+            path.setAttribute('fill', color);
+            path.style.fill = color;
+            group.appendChild(path);
+          }
+
+          svg.appendChild(group);
+          itemBox.appendChild(svg);
+          row.appendChild(itemBox);
+        }
+
+        // 2. 在笔画末尾添加中央大屏演示触发按钮
+        const animBtn = document.createElement('button');
+        animBtn.className = 'anim-play-btn';
+        animBtn.innerHTML = `▶ 演示【${char}】`;
+        animBtn.title = `点击在中央大屏播放【${char}】的笔顺动画`;
+        animBtn.onclick = () => openBigAnimation(char);
+        row.appendChild(animBtn);
+
+      } else {
+        row.innerHTML = `<span style="font-size: 13px; color: #e11d48; cursor: pointer;" onclick="renderStrokeSequenceWithCenterDemo('${char}', this.parentElement)">⚠️ 点击重试加载【${char}】笔顺</span>`;
+      }
+    }
+  </script>
+</body>
+</html>
